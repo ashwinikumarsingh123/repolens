@@ -12,3 +12,8 @@ lizard==1.26.2
 # Web API & server
 fastapi==0.168.4
 uvicorn==0.58.0
+# Database & environment (Phase 2)
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+pgvector>=0.3
+python-dotenv>=1.0
