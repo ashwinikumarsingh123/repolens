@@ -1,0 +1,23 @@
+# Secrets & local environment variables (NEVER upload these)
+.env
+.env.*
+!.env.example
+
+# Python virtual environment & cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tmp_repos/
+
+# Node.js & Next.js build files
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
