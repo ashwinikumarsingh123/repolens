@@ -10,7 +10,7 @@ import time
 import uuid
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -30,6 +30,7 @@ from app.db.repository_store import (
     save_analysis_report,
     serialize_repo_detail,
     serialize_repo_graph,
+    list_recent_repos,
 )
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
@@ -316,6 +317,12 @@ async def stream_job_progress(job_id: str, request: Request) -> StreamingRespons
         },
     )
 
+@app.get("/api/repos")
+def list_repositories(
+    limit: int = Query(default=12, ge=1, le=50),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    return list_recent_repos(db, limit=limit)
 
 @app.get("/api/repos/{repo_id}")
 def get_repository_report(

@@ -63,6 +63,29 @@ def find_repo_by_url_and_sha(
 def get_repo_by_id(db: Session, repo_id: uuid.UUID) -> Repository | None:
     return db.get(Repository, repo_id)
 
+def list_recent_repos(db: Session, limit: int = 12) -> list[dict]:
+    """Return recently analyzed ready repos without heavy per-file payloads."""
+    stmt = (
+        select(Repository)
+        .where(Repository.status == "ready")
+        .order_by(Repository.analyzed_at.desc().nullslast())
+        .limit(limit)
+    )
+    repos = db.scalars(stmt).all()
+    return [
+        {
+            "id": str(r.id),
+            "owner": r.owner,
+            "name": r.name,
+            "url": r.url,
+            "commit_sha": r.commit_sha,
+            "primary_language": r.primary_language,
+            "overall_score": r.overall_score,
+            "has_ai_summary": r.ai_summary_json is not None,
+            "analyzed_at": r.analyzed_at.isoformat() if r.analyzed_at else None,
+        }
+        for r in repos
+    ]
 
 def create_or_reset_pending_repo(
     db: Session,
