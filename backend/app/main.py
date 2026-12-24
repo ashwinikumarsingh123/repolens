@@ -16,6 +16,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.ai.auditor import generate_ai_summary
 from app.analyzer.cloner import RepoValidationError, validate_github_url
 from app.analyzer.pipeline import analyze_repository
 from app.db.database import SessionLocal, get_db
@@ -25,11 +26,11 @@ from app.db.repository_store import (
     fetch_remote_head,
     get_repo_by_id,
     mark_repo_status,
+    save_ai_summary,
     save_analysis_report,
     serialize_repo_detail,
     serialize_repo_graph,
 )
-
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 DEFAULT_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"]
@@ -104,14 +105,13 @@ def _record_job_event(
             _active_job_by_repo.pop(state.repo_id, None)
             _prune_old_jobs_locked()
 
-
+#new changes
 def _run_analysis_job(job_id: str, repo_id: uuid.UUID, repo_url: str) -> None:
     repo_id_str = str(repo_id)
 
     def on_progress(stage: str, percent: int, message: str) -> None:
-        # Pipeline emits 'ready' before DB save finishes; hold final event until Neon commit succeeds
+        # Hold the final 'ready' event until AI summary and Neon commit finish
         if stage == "ready":
-            _record_job_event(job_id, "saving", 95, "Saving report to PostgreSQL...")
             return
         _record_job_event(job_id, stage, percent, message)
         if stage in {"cloning", "parsing"}:
@@ -121,8 +121,27 @@ def _run_analysis_job(job_id: str, repo_id: uuid.UUID, repo_url: str) -> None:
 
     try:
         report = analyze_repository(repo_url, progress_callback=on_progress)
+
+        ai_summary = None
+        try:
+            _record_job_event(
+                job_id,
+                "summarizing",
+                92,
+                "Generating grounded AI architectural summary...",
+            )
+            ai_summary = generate_ai_summary(report)
+        except Exception as ai_exc:
+            print(
+                f"[RepoLens job {job_id} AI warning] {type(ai_exc).__name__}: {ai_exc}"
+            )
+
+        _record_job_event(job_id, "saving", 96, "Saving report to PostgreSQL...")
         with SessionLocal() as db:
             saved_repo_id = save_analysis_report(db, repo_id, report)
+            if ai_summary is not None:
+                with SessionLocal() as db:
+                    save_ai_summary(db, saved_repo_id, ai_summary)
 
         saved_id_str = str(saved_repo_id)
         if saved_id_str != repo_id_str:
@@ -153,8 +172,7 @@ def _run_analysis_job(job_id: str, repo_id: uuid.UUID, repo_url: str) -> None:
             "Analysis failed due to an internal server error.",
             done=True,
         )
-
-
+#finish here
 class AnalyzeRepoRequest(BaseModel):
     repo_url: str = Field(
         ...,

@@ -111,8 +111,20 @@ def mark_repo_status(db: Session, repo_id: uuid.UUID, status: str) -> None:
         return
     repo.status = status
     db.commit()
-
-
+    
+#new edit
+def save_ai_summary(
+    db: Session,
+    repo_id: uuid.UUID,
+    ai_summary: dict,
+) -> None:
+    repo = db.get(Repository, repo_id)
+    if repo is None:
+        return
+    repo.ai_summary_json = ai_summary
+    db.commit()
+#finish here
+   
 def save_analysis_report(
     db: Session,
     repo_id: uuid.UUID,

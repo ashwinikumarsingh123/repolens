@@ -17,3 +17,7 @@ sqlalchemy>=2.0
 psycopg[binary]>=3.2
 pgvector>=0.3
 python-dotenv>=1.0
+# Gemini AI SDK (Phase 2)
+google-genai==3.12.0
+# Gemini AI SDK (Phase 2)
+google-genai==3.12.0
