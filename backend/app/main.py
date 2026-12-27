@@ -44,6 +44,9 @@ ALLOWED_ORIGINS = [
 
 JOB_TTL_SECONDS = 3600
 MAX_TRACKED_JOBS = 200
+MAX_CONCURRENT_JOBS = 2
+RATE_LIMIT_MAX_REQUESTS = 10
+RATE_LIMIT_WINDOW_SECONDS = 60
 
 
 @dataclass
@@ -58,6 +61,32 @@ class JobState:
 _jobs_lock = threading.Lock()
 _jobs: dict[str, JobState] = {}
 _active_job_by_repo: dict[str, str] = {}
+_rate_limit_lock = threading.Lock()
+_rate_limit_hits: dict[str, list[float]] = {}
+_analysis_semaphore = threading.Semaphore(MAX_CONCURRENT_JOBS)
+
+
+def _get_client_ip(request: Request) -> str:
+    forwarded_for = request.headers.get("x-forwarded-for", "")
+    if forwarded_for:
+        return forwarded_for.split(",")[0].strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _check_rate_limit(client_ip: str) -> None:
+    now = time.monotonic()
+    cutoff = now - RATE_LIMIT_WINDOW_SECONDS
+    with _rate_limit_lock:
+        timestamps = [t for t in _rate_limit_hits.get(client_ip, []) if t > cutoff]
+        if len(timestamps) >= RATE_LIMIT_MAX_REQUESTS:
+            raise HTTPException(
+                status_code=429,
+                detail="Rate limit exceeded. Please wait a minute before analyzing another repository.",
+            )
+        timestamps.append(now)
+        _rate_limit_hits[client_ip] = timestamps
 
 
 def _prune_old_jobs_locked() -> None:
@@ -121,42 +150,43 @@ def _run_analysis_job(job_id: str, repo_id: uuid.UUID, repo_url: str) -> None:
                 mark_repo_status(status_db, repo_id, db_status)
 
     try:
-        report = analyze_repository(repo_url, progress_callback=on_progress)
+        with _analysis_semaphore:
+            report = analyze_repository(repo_url, progress_callback=on_progress)
 
-        ai_summary = None
-        try:
+            ai_summary = None
+            try:
+                _record_job_event(
+                    job_id,
+                    "summarizing",
+                    92,
+                    "Generating grounded AI architectural summary...",
+                )
+                ai_summary = generate_ai_summary(report)
+            except Exception as ai_exc:
+                print(
+                    f"[RepoLens job {job_id} AI warning] {type(ai_exc).__name__}: {ai_exc}"
+                )
+
+            _record_job_event(job_id, "saving", 96, "Saving report to PostgreSQL...")
+            with SessionLocal() as db:
+                saved_repo_id = save_analysis_report(db, repo_id, report)
+                if ai_summary is not None:
+                    with SessionLocal() as db:
+                        save_ai_summary(db, saved_repo_id, ai_summary)
+
+            saved_id_str = str(saved_repo_id)
+            if saved_id_str != repo_id_str:
+                with _jobs_lock:
+                    _active_job_by_repo.pop(repo_id_str, None)
+
             _record_job_event(
                 job_id,
-                "summarizing",
-                92,
-                "Generating grounded AI architectural summary...",
+                "ready",
+                100,
+                "Analysis complete.",
+                repo_id=saved_id_str,
+                done=True,
             )
-            ai_summary = generate_ai_summary(report)
-        except Exception as ai_exc:
-            print(
-                f"[RepoLens job {job_id} AI warning] {type(ai_exc).__name__}: {ai_exc}"
-            )
-
-        _record_job_event(job_id, "saving", 96, "Saving report to PostgreSQL...")
-        with SessionLocal() as db:
-            saved_repo_id = save_analysis_report(db, repo_id, report)
-            if ai_summary is not None:
-                with SessionLocal() as db:
-                    save_ai_summary(db, saved_repo_id, ai_summary)
-
-        saved_id_str = str(saved_repo_id)
-        if saved_id_str != repo_id_str:
-            with _jobs_lock:
-                _active_job_by_repo.pop(repo_id_str, None)
-
-        _record_job_event(
-            job_id,
-            "ready",
-            100,
-            "Analysis complete.",
-            repo_id=saved_id_str,
-            done=True,
-        )
     except RepoValidationError as exc:
         with SessionLocal() as db:
             mark_repo_status(db, repo_id, "failed")
@@ -212,8 +242,10 @@ def health_check() -> dict[str, str]:
 @app.post("/api/repos/analyze", response_model=AnalyzeRepoResponse)
 def start_repo_analysis(
     payload: AnalyzeRepoRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> AnalyzeRepoResponse:
+    _check_rate_limit(_get_client_ip(request))
     try:
         owner, repo_name, clone_url = validate_github_url(payload.repo_url)
         commit_sha, default_branch = fetch_remote_head(clone_url)
