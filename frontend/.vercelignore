@@ -1,0 +1,11 @@
+.env*
+.git
+.next
+.vercel
+node_modules
+out
+*.tsbuildinfo
+e2e
+playwright.config.ts
+playwright-report
+test-results

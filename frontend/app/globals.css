@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --background: #071018;
+  --foreground: #e6f1f5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--background);
+}
+
+body {
+  margin: 0;
+  color: var(--foreground);
+  background:
+    radial-gradient(circle at 12% -10%, rgba(45, 212, 191, 0.12), transparent 28rem),
+    radial-gradient(circle at 92% 2%, rgba(56, 189, 248, 0.09), transparent 24rem),
+    var(--background);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+::selection {
+  background: rgba(45, 212, 191, 0.28);
+  color: white;
+}
+
+.xy-flow-shell .react-flow__controls {
+  border: 1px solid #243746;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+}
+
+.xy-flow-shell .react-flow__controls-button {
+  border-bottom: 1px solid #243746;
+  background: #0d1822;
+  color: #b9cbd4;
+  fill: #b9cbd4;
+}
+
+.xy-flow-shell .react-flow__controls-button:hover {
+  background: #142632;
+}
+
+.xy-flow-shell .react-flow__minimap {
+  border: 1px solid #243746;
+  background: #0a141d;
+}
+
+.xy-flow-shell .react-flow__attribution {
+  background: #0d1822;
+  color: #94a3b8;
+}
+
+@media (max-width: 639px) {
+  .xy-flow-shell .react-flow__minimap {
+    display: none;
+  }
+}
