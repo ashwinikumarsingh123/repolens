@@ -185,16 +185,16 @@ export default function ReportDashboard({ repoId }: { repoId: string }) {
 
   const [refreshCount, setRefreshCount] = useState(0);
   function loadReport() {
+    setLoading(true);
+    setError(null);
+    setGraph(null);
+    setGraphError(null);
     setRefreshCount((count) => count + 1);
   }
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    setLoading(true);
-    setError(null);
-    setGraph(null);
-    setGraphError(null);
 
     async function load() {
       try {

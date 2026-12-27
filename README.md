@@ -1,19 +1,43 @@
-# repolens
-AI-powered GitHub architecture analyzer and mock technical viva app
-## Build Progress
+# RepoLens
 
-**Updated:** December 23, 2026
+AI-powered GitHub architecture analyzer and readiness scorecard built for a **$0/month** stack.
 
-### Phase 1 — Static Analysis Engine (Complete)
-- [x] `cloner.py` — strict GitHub URL validation, shallow `--depth 1` cloning, automatic temp cleanup
-- [x] `parser.py` — tree-sitter import extraction + Lizard cyclomatic complexity metrics (tested on `pallets/markupsafe`)
-- [x] `graph.py` — internal/external dependency resolution + Tarjan SCC circular dependency detection
-- [x] `scorer.py` — deterministic 0–100 readiness scorecard outside the LLM
-- [x] `pipeline.py` — unified JSON CLI with progress callback hook
+**Live demo:** `LIVE_DEMO_URL_PLACEHOLDER`
 
-### Phase 2 — Database, Backend API & AI Summaries (In Progress)
-- [x] Neon PostgreSQL + `pgvector` (`0.8.7`) setup with untracked `.env` and `.env.example` template
-- [x] SQLAlchemy schema (`repositories`, `code_files`, `dependencies`, `code_chunks`, `viva_sessions`) + HNSW cosine index (`ix_code_chunks_embedding_hnsw`)
-- [x] FastAPI server (`repository_store.py`, `main.py`) with commit-SHA caching (`git ls-remote`), background jobs, SSE streaming, and React Flow graph endpoint
-- [ ] Verify `google-genai` Interactions API summary (`auditor.py`) against cached `markupsafe` record in Neon
-- [ ] Phase 3 — Next.js 16 + TypeScript + Tailwind + React Flow 13 dashboard
+> **Cold-start note:** The API runs on Render Free (spins down after 15 minutes of idle time). The first visit after sleep takes ~45–60 seconds while the server wakes up.
+
+## Architecture
+
+```text
+Browser
+  -> Vercel (Next.js 16 App Router + React Flow)
+  -> Render Free (FastAPI + Docker + shallow git clone + tree-sitter + Lizard)
+  -> Neon PostgreSQL + pgvector (cached reports & graph data)
+  -> Gemini API (grounded architectural summaries)
+```
+
+## Local Setup
+
+### Backend
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate  # or source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env    # set DATABASE_URL, GEMINI_API_KEY, ALLOWED_ORIGINS
+uvicorn app.main:app --reload --port 8000
+```
+
+### Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`. The Next.js API proxy (`/api/[...path]`) forwards requests to `http://127.0.0.1:8000` in local development and uses `REPOLENS_API_URL` in Vercel production.
+
+## Environment Variables
+
+- **Render (`repolens-api`)**: `DATABASE_URL`, `GEMINI_API_KEY`, `ALLOWED_ORIGINS`, `GEMINI_MODEL=gemini-3.5-flash-lite`
+- **Vercel (`frontend`)**: `REPOLENS_API_URL` (your Render service URL, e.g. `https://repolens-api.onrender.com`)
