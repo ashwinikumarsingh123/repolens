@@ -1,3 +1,4 @@
+feat/phase4-public-deploy
 # RepoLens
 
 AI-powered GitHub architecture analyzer and readiness scorecard built for a **$0/month** stack.
