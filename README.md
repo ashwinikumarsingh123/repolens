@@ -1,5 +1,5 @@
 # repolens
-AI-powered GitHub architecture analyzer and mock technical viva app
+AI-powered GitHub architecture analyzer
 ## Build Progress
 
 **Updated:** December 23, 2026
