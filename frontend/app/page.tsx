@@ -43,7 +43,7 @@ export default function HomePage() {
   const router = useRouter();
   const requests = useRef<AbortController | null>(null);
   const [repoUrl, setRepoUrl] = useState("");
-  const [health, setHealth] = useState<"loading" | "ok" | "down">("loading");
+  const [health, setHealth] = useState<"loading" | "waking" | "ok" | "down">("loading");
   const [repos, setRepos] = useState<RepositorySummary[]>([]);
   const [reposLoading, setReposLoading] = useState(true);
   const [reposError, setReposError] = useState<string | null>(null);
@@ -75,17 +75,37 @@ export default function HomePage() {
     const controller = new AbortController();
     const { signal } = controller;
     requests.current = controller;
-    getHealth(signal).then(
-      (data) => {
-        if (!signal.aborted) setHealth(data.status === "ok" ? "ok" : "down");
-      },
-      () => {
-        if (!signal.aborted) setHealth("down");
-      },
-    );
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    async function checkHealthWithRetry(attempt = 0) {
+      if (cancelled || signal.aborted) return;
+      if (attempt >= 1) setHealth("waking");
+      try {
+        const data = await getHealth(signal);
+        if (cancelled || signal.aborted) return;
+        if (data.status === "ok") {
+          setHealth("ok");
+          return;
+        }
+      } catch {
+        // Ignore transient cold-start failures until retries are exhausted
+      }
+      if (cancelled || signal.aborted) return;
+      if (attempt < 5) {
+        setHealth("waking");
+        retryTimer = setTimeout(() => void checkHealthWithRetry(attempt + 1), 6000);
+      } else {
+        setHealth("down");
+      }
+    }
+
+    void checkHealthWithRetry(0);
     loadRepositories();
 
     return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
       controller.abort();
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
@@ -175,9 +195,15 @@ export default function HomePage() {
           </Link>
           <div className="flex items-center gap-2 rounded-full border border-line bg-panel/80 px-3 py-1.5 text-xs text-slate-300">
             <span
-              className={`h-2 w-2 rounded-full ${health === "ok" ? "bg-emerald-400" : health === "loading" ? "animate-pulse bg-amber-400" : "bg-rose-400"}`}
+              className={`h-2 w-2 rounded-full ${health === "ok" ? "bg-emerald-400" : health === "loading" || health === "waking" ? "animate-pulse bg-amber-400" : "bg-rose-400"}`}
             />
-            API {health === "ok" ? "online" : health === "loading" ? "checking" : "offline"}
+            {health === "ok"
+              ? "API online"
+              : health === "waking"
+                ? "Waking analysis server (takes ~30–60s on first visit)..."
+                : health === "loading"
+                  ? "API checking"
+                  : "API offline"}
           </div>
         </header>
 

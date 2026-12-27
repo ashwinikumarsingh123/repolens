@@ -15,7 +15,7 @@ async function forward(request: NextRequest) {
   if (!analyze && !readPath.test(pathname)) {
     return Response.json({ detail: "Unknown API endpoint." }, { status: 404 });
   }
-  if (request.method !== (analyze ? "POST" : "GET")) {
+  if (request.method !== (analyze ? "POST" : "GET") && request.method !== "HEAD") {
     return Response.json({ detail: "Method not allowed." }, { status: 405 });
   }
   if (analyze && request.headers.get("content-type")?.split(";")[0] !== "application/json") {
@@ -49,4 +49,4 @@ async function forward(request: NextRequest) {
   }
 }
 
-export { forward as GET, forward as POST };
+export { forward as GET, forward as HEAD, forward as POST };

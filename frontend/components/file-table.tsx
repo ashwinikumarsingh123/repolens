@@ -7,6 +7,32 @@ import type { FileMetric } from "@/lib/api";
 type SortKey =
   "path" | "language" | "loc" | "function_count" | "avg_complexity" | "max_complexity" | "has_tests_flag";
 
+function SortButton({
+  label,
+  value,
+  active,
+  ascending,
+  onSort,
+  className = "",
+}: {
+  label: string;
+  value: SortKey;
+  active: boolean;
+  ascending: boolean;
+  onSort: (key: SortKey) => void;
+  className?: string;
+}) {
+  return (
+    <button
+      onClick={() => onSort(value)}
+      className={`inline-flex items-center gap-1 text-left text-[11px] font-medium uppercase tracking-[0.12em] ${active ? "text-cyan-300" : "text-slate-400"} ${className}`}
+    >
+      {label}
+      {active && (ascending ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+    </button>
+  );
+}
+
 export default function FileTable({ files }: { files: FileMetric[] }) {
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("loc");
@@ -32,27 +58,6 @@ export default function FileTable({ files }: { files: FileMetric[] }) {
       setSortKey(key);
       setAscending(key === "path" || key === "language");
     }
-  }
-
-  function SortButton({
-    label,
-    value,
-    className = "",
-  }: {
-    label: string;
-    value: SortKey;
-    className?: string;
-  }) {
-    const active = sortKey === value;
-    return (
-      <button
-        onClick={() => changeSort(value)}
-        className={`inline-flex items-center gap-1 text-left text-[11px] font-medium uppercase tracking-[0.12em] ${active ? "text-cyan-300" : "text-slate-400"} ${className}`}
-      >
-        {label}
-        {active && (ascending ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
-      </button>
-    );
   }
 
   return (
@@ -82,25 +87,25 @@ export default function FileTable({ files }: { files: FileMetric[] }) {
             <thead className="bg-ink/70">
               <tr className="border-b border-line">
                 <th className="px-4 py-3">
-                  <SortButton label="File" value="path" />
+                  <SortButton label="File" value="path" active={sortKey === "path"} ascending={ascending} onSort={changeSort} />
                 </th>
                 <th className="px-4 py-3">
-                  <SortButton label="Language" value="language" />
+                  <SortButton label="Language" value="language" active={sortKey === "language"} ascending={ascending} onSort={changeSort} />
                 </th>
                 <th className="px-4 py-3">
-                  <SortButton label="LOC" value="loc" />
+                  <SortButton label="LOC" value="loc" active={sortKey === "loc"} ascending={ascending} onSort={changeSort} />
                 </th>
                 <th className="px-4 py-3">
-                  <SortButton label="Functions" value="function_count" />
+                  <SortButton label="Functions" value="function_count" active={sortKey === "function_count"} ascending={ascending} onSort={changeSort} />
                 </th>
                 <th className="px-4 py-3">
-                  <SortButton label="Avg complexity" value="avg_complexity" />
+                  <SortButton label="Avg complexity" value="avg_complexity" active={sortKey === "avg_complexity"} ascending={ascending} onSort={changeSort} />
                 </th>
                 <th className="px-4 py-3">
-                  <SortButton label="Max complexity" value="max_complexity" />
+                  <SortButton label="Max complexity" value="max_complexity" active={sortKey === "max_complexity"} ascending={ascending} onSort={changeSort} />
                 </th>
                 <th className="px-4 py-3">
-                  <SortButton label="Tests" value="has_tests_flag" />
+                  <SortButton label="Tests" value="has_tests_flag" active={sortKey === "has_tests_flag"} ascending={ascending} onSort={changeSort} />
                 </th>
               </tr>
             </thead>
